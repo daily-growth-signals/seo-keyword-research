@@ -1,0 +1,35 @@
+name: Release SEO Keyword Research
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify release tag and build the ZIP
+        run: |
+          test "$GITHUB_REF_TYPE" = tag
+          python3 scripts/package.py "$GITHUB_REF_NAME"
+      - name: Create GitHub release with a stable asset name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/seo-keyword-research.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/seo-keyword-research.zip --verify-tag --generate-notes
+          fi
